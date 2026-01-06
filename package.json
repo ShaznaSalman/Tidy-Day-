@@ -1,0 +1,12 @@
+{
+  "name": "tidy-day",
+  "private": true,
+  "description": "A hand-drawn chores app for the whole household, with shared lists (Supabase).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.16"
+  }
+}
