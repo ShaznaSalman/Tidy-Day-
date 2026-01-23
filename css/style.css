@@ -134,3 +134,16 @@ label:has(>input:focus-visible){outline:3px solid var(--blue);outline-offset:1px
 [data-kind=once] .sd{font-size:0}[data-kind=once] .sd::after{content:"Which day?";font-size:16px}
 .pickface{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}.pickface button{display:grid;justify-items:center;gap:6px;font-weight:700;padding:10px;border-radius:18px;width:120px;text-align:center;overflow-wrap:anywhere}.pickface button span:last-child{max-width:100%}.pickface button:hover{background:var(--cream)}
 
+/* first visit */
+.setup{display:grid;grid-template-columns:1fr 1.4fr;gap:30px 50px;max-width:1040px;margin:auto}.setup h2{font:400 25px var(--hand);margin-bottom:14px}
+.nm{display:flex;align-items:center;gap:12px;margin-bottom:10px}.nm .face{width:60px;height:60px;padding:6px}
+.pickrooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}.pickrooms label{position:relative;display:grid;justify-items:center;gap:4px;background:var(--cream);border-radius:18px;padding:12px 8px;cursor:pointer;text-align:center}.pickrooms .art{width:64px;height:64px;opacity:.55}.pickrooms label:has(:checked){background:#dfe9dc}.pickrooms label:has(:checked) .art{opacity:1}
+.pickrooms label:has(:checked)::after{content:"";position:absolute;right:12px;top:10px;width:8px;height:14px;border:solid var(--greendk);border-width:0 3.5px 3.5px 0;transform:rotate(42deg)}
+.go{grid-column:1/-1;text-align:center}.go p{margin-top:10px}
+
+/* messages */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,90px);opacity:0;visibility:hidden;background:var(--ink);color:#fff;border-radius:16px;padding:12px 20px;display:flex;gap:18px;align-items:center;transition:.25s;z-index:9;max-width:calc(100vw - 24px)}
+#toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}#toast button{font-weight:800;color:#f6d68f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;padding:4px 0}
+.bub{position:fixed;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:50%;border:2px solid var(--blue);background:#dbe8f1aa;pointer-events:none;animation:bub 1s ease-out both;z-index:8}
+@keyframes bub{0%{transform:scale(0);opacity:1}100%{transform:translate(var(--x),var(--y));opacity:0}}
+
