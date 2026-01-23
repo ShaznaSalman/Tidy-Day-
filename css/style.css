@@ -115,3 +115,22 @@ aside{display:grid;gap:20px}
 .accs{margin:10px 0}.accs li{display:flex;gap:8px;align-items:center;padding:3px 0}.accs small{color:var(--soft)}.accs .link{margin-left:auto}
 .panel .row{column-gap:20px}
 
+/* forms */
+label{font-weight:700}form>label,.two label{display:grid;gap:5px}
+input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;border:2px solid var(--line);border-radius:12px;background:#fff;padding:9px 12px;min-height:46px;font-weight:600}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--green)}
+fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:700;padding:0;margin-bottom:6px}
+dialog{border:0;border-radius:24px;padding:22px 26px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 32px);color:inherit;background:var(--paper)}dialog::backdrop{background:#4d403966}
+dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}dialog h2{font:400 27px var(--hand);overflow-wrap:anywhere}
+dialog form{display:grid;gap:16px}.x{width:42px;height:42px;display:grid;place-items:center;border-radius:50%}.x:hover{background:var(--cream)}.x svg{width:22px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}.pics label{position:relative;cursor:pointer;border-radius:12px;padding:5px}.pics label:hover{background:var(--cream)}.pics label:has(:checked){background:#f6dfa9}
+.pics input,.dows input,.whos input,.pickrooms input{position:absolute;opacity:0}
+label:has(>input:focus-visible){outline:3px solid var(--blue);outline-offset:1px;border-radius:12px}
+.dows{display:flex;flex-wrap:wrap;gap:6px}.dows label{position:relative;cursor:pointer}.dows span{display:block;padding:8px 13px;border-radius:12px;background:var(--cream)}.dows :checked+span{background:var(--green);color:#fff}
+.cols8 span{width:40px;height:40px;border-radius:50%}.cols8 :checked+span{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--ink)}
+.whos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.whos label{position:relative;display:flex;align-items:center;gap:8px;background:var(--cream);border-radius:24px;padding:4px 14px 4px 4px;cursor:pointer}.whos label:has(:checked){background:var(--green);color:#fff}
+.if{display:none!important}[data-kind=days] .if.days,[data-kind=month] .if.month,[data-kind=week] label.if.week{display:grid!important}[data-kind=week] fieldset.if.week{display:block!important}
+[data-kind=once] .sd{font-size:0}[data-kind=once] .sd::after{content:"Which day?";font-size:16px}
+.pickface{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}.pickface button{display:grid;justify-items:center;gap:6px;font-weight:700;padding:10px;border-radius:18px;width:120px;text-align:center;overflow-wrap:anywhere}.pickface button span:last-child{max-width:100%}.pickface button:hover{background:var(--cream)}
+
