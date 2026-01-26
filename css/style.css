@@ -147,3 +147,22 @@ label:has(>input:focus-visible){outline:3px solid var(--blue);outline-offset:1px
 .bub{position:fixed;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:50%;border:2px solid var(--blue);background:#dbe8f1aa;pointer-events:none;animation:bub 1s ease-out both;z-index:8}
 @keyframes bub{0%{transform:scale(0);opacity:1}100%{transform:translate(var(--x),var(--y));opacity:0}}
 
+@media(max-width:1100px){
+  .cols{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}
+  .weekgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  nav a{padding:8px 11px}nav a .art{display:none}
+}
+@media(max-width:760px){
+  main{padding:0 16px 110px}.top{padding:10px 16px}.brand{font-size:21px}.brand .art{width:34px;height:34px}
+  nav{position:fixed;inset:auto 0 0;background:var(--paper);border-top:2px solid var(--line);z-index:5;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));margin:0}
+  nav a{flex-direction:column;gap:1px;font-size:12px;padding:5px 8px}nav a .art{display:block;width:26px;height:26px}nav+.right{margin-left:auto}
+  #toast{bottom:88px;width:calc(100vw - 24px);justify-content:space-between;flex-wrap:wrap;gap:4px 16px}
+  .hero{height:290px}.thing{width:72px}.s2,.s5,.s8,.s11,.bit:nth-child(n+4){display:none!important}
+  .s0{left:0!important}.s1{left:26%!important}.s3,.s4,.s9,.s10{top:74%!important}.s3{left:0!important}.s4{left:26%!important}.s10{left:54%!important}.s7{left:54%!important}.s6,.s9{left:80%!important}
+  .words{left:0;right:0;margin:0}.words h1{font-size:36px}.stitch{width:220px}
+  .cols.even,aside,.setup{grid-template-columns:minmax(0,1fr)}.grid,.rooms{grid-template-columns:minmax(0,1fr)}.bar{flex-wrap:wrap}
+  .weekgrid{grid-template-columns:1fr}.two{grid-template-columns:1fr}.head h1{font-size:31px}
+  .tr{grid-template-columns:48px 1fr auto}.tr>span:nth-of-type(1),.tr .who{display:none}dialog{padding:18px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.panel .sub+.row,.panel hr~.btn{margin-top:12px}
