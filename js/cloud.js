@@ -25,3 +25,23 @@ export const cloud = {
   verifyCode: async (email, token) => ok(await client().auth.verifyOtp({ email, token, type: 'email' })),
   signOut: async () => ok(await client().auth.signOut({ scope: 'local' })),
 
+  async myHouse() {
+    const mine = ok(await client().from('chores_people').select('owner,household_id').eq('user_id', user.id).maybeSingle());
+    if (!mine) return null;
+    const [h, p] = await Promise.all([
+      client().from('chores_households').select('id,name,invite_code').eq('id', mine.household_id).single(),
+      client().from('chores_people').select('user_id,name,owner').eq('household_id', mine.household_id).order('joined_at')]);
+    return { ...ok(h), owner: mine.owner, people: ok(p) };
+  },
+  create: async (name, me) => ok(await client().rpc('chores_create', { p_name: name, p_me: me })),
+  join: async (code, me) => ok(await client().rpc('chores_join', { p_code: code, p_me: me })),
+  leave: async () => ok(await client().rpc('chores_leave')),
+  newCode: async () => ok(await client().rpc('chores_new_code')),
+  removePerson: async id => ok(await client().rpc('chores_remove_person', { p_user: id })),
+  pull: async (house, rev) => ok(await client().from('chores_items').select('id,kind,data,deleted,client_updated_at,rev').eq('household_id', house).gt('rev', rev).order('rev').limit(1000)),
+  push: async (house, rows) => ok(await client().rpc('chores_push', { p_house: house, p_rows: rows })),
+  listen(house, f) {
+    const ch = client().channel('chores-' + house).on('postgres_changes', { event: '*', schema: 'public', table: 'chores_items', filter: 'household_id=eq.' + house }, f).subscribe();
+    return () => client().removeChannel(ch);
+  }
+};
