@@ -13,3 +13,32 @@ const sync = createSync({ store, cloud, onStatus: () => { drawTop(); if (view() 
 const ui = { who: 'all', week: 0, room: 'all', setup: null, ideas: false, mail: '', busy: false };
 const color = c => COLORS.includes(c) ? c : COLORS[0];
 
+/* ---------- reading the list ---------- */
+const members = () => store.all('member').sort((a, b) => (a.at || 0) - (b.at || 0));
+const rooms = () => store.all('room').sort((a, b) => (a.at || 0) - (b.at || 0));
+const chores = () => store.all('chore').filter(c => c.rep && c.start).sort((a, b) => a.title.localeCompare(b.title));
+const doneId = (c, day) => `d_${c.id}_${day}`;
+const doneOf = (c, day) => store.get(doneId(c, day));
+const me = () => store.get(store.me) || null;
+/* everything on one day: [{c, day, who, done, late}] */
+function jobs(day, ids = members().map(m => m.id)) {
+  return chores().filter(c => P.isDue(c, day)).map(c => ({ c, day, who: P.whoFor(c, day, ids), done: doneOf(c, day) }));
+}
+function leftovers(now, ids = members().map(m => m.id)) {
+  const out = [];
+  for (const c of chores()) {
+    const day = P.leftover(c, now, d => !!doneOf(c, d));
+    if (day) out.push({ c, day, who: P.whoFor(c, day, ids), done: null, late: true });
+  }
+  /* late ones ticked today stay visible for the rest of the day */
+  for (const d of store.all('done')) if (d.day < now && P.dayOf(new Date(d.at)) === now) { const c = store.get(d.chore); if (c) out.push({ c, day: d.day, who: P.whoFor(c, d.day, ids), done: d, late: true }) }
+  return out;
+}
+const starsFor = (id, from, to) => store.all('done').filter(d => d.by === id && !d.skip).filter(d => { const x = P.dayOf(new Date(d.at)); return (!from || x >= from) && (!to || x <= to) }).reduce((n, d) => n + (d.stars || 0), 0);
+const purse = id => starsFor(id) - store.all('claim').filter(c => c.by === id).reduce((n, c) => n + (c.cost || 0), 0);
+const face = (m, cls = '') => m ? `<span class="face ${cls}" style="--c:${color(m.color)}">${buddy(m.buddy)}</span>` : `<span class="face anyone ${cls}">?</span>`;
+const roomName = id => store.get(id)?.name || 'Anywhere';
+const starsOf = c => (SIZES[c.size] || SIZES[1])[1];
+const star = '<svg class="star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l2.5 5.4 5.9.7-4.4 4 1.2 5.9L10 14.6l-5.2 2.9L6 11.600 1.600 7.600l5.900-.7z"/></svg>';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
