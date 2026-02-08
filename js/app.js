@@ -42,3 +42,20 @@ const starsOf = c => (SIZES[c.size] || SIZES[1])[1];
 const star = '<svg class="star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l2.5 5.4 5.9.7-4.4 4 1.2 5.9L10 14.6l-5.2 2.9L6 11.600 1.600 7.600l5.900-.7z"/></svg>';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+/* ---------- changing the list ---------- */
+function tick(id, day, by) {
+  const c = store.get(id); if (!c || day > P.today()) return;
+  by ||= P.whoFor(c, day, members().map(m => m.id)) || me()?.id || members()[0]?.id;
+  store.put('done', { id: doneId(c, day), chore: c.id, title: c.title, art: c.art, day, by, at: Date.now(), stars: starsOf(c) });
+  const all = members(), m = store.get(by);
+  toast(`<b>${esc(c.title)}</b> done. ${starsOf(c)} stars for ${esc(m?.name || 'you')}.`, [
+    ...(all.length > 1 ? [['Someone else did it', () => whoDid(c, day)]] : []), ['Undo', () => store.del(doneId(c, day))]]);
+}
+function whoDid(c, day) {
+  open(`Who did it?`, `<p class="sub">${esc(c.title)}</p><div class="pickface">${members().map(m => `<button data-act="credit" data-id="${c.id}" data-day="${day}" data-by="${m.id}">${face(m, 'big')}<span>${esc(m.name)}</span></button>`).join('')}</div>`);
+}
+function removeChore(id) {
+  const c = store.get(id); store.del(id); shut();
+  const { id: _, ...data } = c; toast(`<b>${esc(c.title)}</b> removed.`, [['Undo', () => store.put('chore', { ...data, id })]]);
+}
+
