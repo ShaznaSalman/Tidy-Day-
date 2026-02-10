@@ -181,3 +181,28 @@ V.setup = () => {
     <div class="go"><button class="btn lg">Make my list</button><p class="sub">You’ll get a few starter chores for each room. Everything can be changed.</p>${cloud.ready ? '<button type="button" class="link" data-act="havecode">I have an invite code</button>' : ''}</div></form>`;
 };
 
+/* ---------- drawing ---------- */
+const TABS = [['today', 'Today', 'sponge'], ['week', 'Week', 'broom'], ['rooms', 'Rooms', 'window'], ['chores', 'Chores', 'basket'], ['home', 'Household', 'sofa']];
+const view = () => { const h = location.hash.slice(1); return !members().length ? (h === 'home' ? 'home' : 'setup') : V[h] && h !== 'setup' ? h : 'today' };
+function drawTop() {
+  const v = view(), m = me() || members()[0], st = sync.status.state;
+  $('#top').innerHTML = `<a class="brand" href="#today">${art('sponge')}<span>Tidy Day</span></a>
+    ${v === 'setup' ? '' : `<nav aria-label="Main">${TABS.map(([k, n, a]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ''}>${art(a)}<span>${n}</span></a>`).join('')}</nav>`}
+    <div class="right">${store.full ? '<span class="err">This device is out of space: save a copy</span>' : st === 'waiting' ? '<a class="cloudy" href="#home">Changes waiting</a>' : st === 'choose' ? '<a class="cloudy" href="#home">Shared list found</a>' : ''}${m ? `<button class="iam" data-act="iam" aria-label="You are ${esc(m.name)}. Change">${face(m)}<span>${esc(m.name)}</span></button>` : ''}</div>`;
+}
+let shown = '', seenDay = P.today();
+function draw() {
+  const v = view(), act = document.activeElement, key = act?.dataset?.k, open = !!$('details.tom')?.open;
+  /* don't wipe something half typed */
+  const typed = v === shown && v !== 'setup' ? $$('#app form input').filter(i => i.value).map(i => [i.form.dataset.form, i.name, i.value]) : [], focus = act?.form && $('#app').contains(act) ? [act.form.dataset.form, act.name] : null;
+  if (ui.who !== 'all' && !store.get(ui.who)) ui.who = 'all';
+  $('#app').innerHTML = V[v](); $('#app').className = 'v-' + v;
+  for (const [f, n, val] of typed) { const i = $(`form[data-form="${f}"] [name="${n}"]`); if (i) i.value = val }
+  if (focus) $(`form[data-form="${focus[0]}"] [name="${focus[1]}"]`)?.focus({ preventScroll: true });
+  if (key) $(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  if (open && $('details.tom')) $('details.tom').open = true;
+  document.title = v === 'setup' || v === 'today' ? 'Tidy Day' : `${TABS.find(t => t[0] === v)[1]} · Tidy Day`;
+  if (shown !== v) { if (shown) { scrollTo(0, 0); $('#app').focus({ preventScroll: true }) } shown = v }
+  drawTop();
+}
+
