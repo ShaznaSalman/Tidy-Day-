@@ -89,3 +89,95 @@ function hero(list) {
 }
 const blank = (pic, title, text, btn = '') => `<div class="blank">${art(pic)}<h2>${title}</h2><p>${text}</p>${btn}</div>`;
 
+/* ---------- pages ---------- */
+const V = {};
+V.today = () => {
+  const now = P.today(), ids = members().map(m => m.id), due = jobs(now, ids), late = leftovers(now, ids), all = [...late, ...due];
+  const mine = j => ui.who === 'all' || (j.done?.by || j.who) === ui.who || (!j.done && !j.who);
+  const sort = a => a.filter(mine).sort((x, y) => !!x.done - !!y.done);
+  const L = sort(late), D = sort(due), ms = members();
+  const tomorrow = jobs(P.addDays(now, 1), ids);
+  return hero(all) + `<div class="cols"><section class="list">
+    <div class="bar">${ms.length > 1 ? `<div class="chips" role="group" aria-label="Whose chores">${[['all', 'Everyone'], ...ms.map(m => [m.id, m.name, m])].map(([id, n, m]) => `<button class="chip" data-act="who" data-id="${id}" aria-pressed="${ui.who === id}">${m ? face(m, 'tiny') : ''}${esc(n)}</button>`).join('')}</div>` : '<span></span>'}<button class="btn" data-act="new">Add a chore</button></div>
+    ${L.length ? `<h2 class="h">Left over</h2><div class="grid">${L.map(card).join('')}</div>` : ''}
+    ${D.length ? `${L.length ? '<h2 class="h">Today</h2>' : ''}<div class="grid">${D.map(card).join('')}</div>` : !L.length ? (chores().length ? blank('sofa', 'A free day', ui.who === 'all' ? 'Nothing needs doing today.' : 'Nothing for this person today.') : blank('basket', 'Your list is empty', 'Pick from ready-made chores or write your own.', '<a class="btn" href="#chores">Choose chores</a>')) : ''}
+    ${tomorrow.length ? `<details class="tom"><summary>Tomorrow: ${plural(tomorrow.length, 'chore')}</summary><ul>${tomorrow.map(j => `<li>${art(j.c.art)}${esc(j.c.title)} <span>${esc(store.get(j.who)?.name || 'Anyone')}</span></li>`).join('')}</ul></details>` : ''}
+  </section><aside>${board()}${treatBox()}</aside></div>`;
+};
+function board() {
+  const from = P.monday(P.today()), rows = members().map(m => [m, starsFor(m.id, from)]).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...rows.map(r => r[1]));
+  return `<section class="panel"><h2 class="h">Stars this week</h2><ul class="board">${rows.map(([m, n]) => `<li>${face(m)}<div><span>${esc(m.name)}</span><i style="--c:${color(m.color)};--w:${n / top * 100}%"></i></div><b>${star}${n}</b></li>`).join('')}</ul></section>`;
+}
+function treatBox() {
+  const ts = store.all('treat').sort((a, b) => a.cost - b.cost), who = me() || members()[0], have = who ? purse(who.id) : 0;
+  return `<section class="panel towel"><h2 class="h">Treats</h2>${ts.length ? `<p class="sub">${esc(who?.name)} has ${plural(have, 'star')} to spend.</p><ul class="treats">${ts.map(t => `<li><button class="tname" data-act="treat" data-id="${t.id}" aria-label="Change ${esc(t.name)}">${esc(t.name)}</button><button class="btn sm ${have >= t.cost ? '' : 'quiet'}" data-act="claim" data-id="${t.id}" ${have >= t.cost ? '' : 'disabled'}>${star}${t.cost}</button></li>`).join('')}</ul>` : '<p class="sub">Choose what stars can be swapped for: film night, choosing dinner, a late bedtime.</p>'}
+    <button class="link" data-act="treat">Add a treat</button></section>`;
+}
+V.week = () => {
+  const now = P.today(), start = P.addDays(P.monday(now), ui.week * 7), ids = members().map(m => m.id), days = Array.from({ length: 7 }, (_, i) => P.addDays(start, i));
+  return `<div class="head"><div><h1>${ui.week === 0 ? 'This week' : ui.week === 1 ? 'Next week' : ui.week === -1 ? 'Last week' : 'Week'}</h1><p class="sub">${P.nice(days[0])} to ${P.nice(days[6])}</p></div>
+    <div class="row"><button class="btn quiet" data-act="week" data-n="-1">Earlier</button>${ui.week ? '<button class="btn quiet" data-act="week" data-n="0">This week</button>' : ''}<button class="btn quiet" data-act="week" data-n="1">Later</button></div></div>
+  <div class="weekgrid">${days.map((d, i) => { const list = jobs(d, ids); return `<section class="day ${d === now ? 'now' : ''} ${d < now ? 'past' : ''}"><h2>${P.DAYS[i]} <span>${+d.slice(8)}</span></h2>
+    ${list.map(({ c, who, done }) => { const m = store.get(done?.by || who), inner = `${art(c.art)}<span>${esc(c.title)}<small>${face(m, 'dot')}${esc(m?.name || 'Anyone')}</small></span>`;
+      return d > now ? `<button class="slip" data-act="edit" data-id="${c.id}">${inner}</button>` : `<button class="slip ${done ? 'done' : ''}" data-act="${done ? 'untick' : 'tick'}" data-id="${c.id}" data-day="${d}" data-k="w${c.id}${d}" aria-pressed="${!!done}">${inner}</button>` }).join('') || '<p class="none">Free</p>'}
+    <button class="link" data-act="new" data-day="${d}" aria-label="Add a chore on ${P.DAYS[i]}">Add</button></section>` }).join('')}</div>
+  <p class="sub hint">Click a chore on today or an earlier day to tick it. Click one on a later day to change it.</p>`;
+};
+V.rooms = () => {
+  const now = P.today(), cs = chores(), last = {};
+  for (const d of store.all('done')) if (!d.skip) last[d.chore] = Math.max(last[d.chore] || 0, d.at);
+  const box = (rm, list) => {
+    const late = list.filter(c => P.leftover(c, now, d => !!doneOf(c, d)) || (P.isDue(c, now) && !doneOf(c, now))).length;
+    const fresh = !list.length ? 'No chores here yet' : late ? `${plural(late, 'thing')} to do` : list.some(c => last[c.id]) ? 'Sparkling' : 'Nothing due today';
+    return `<section class="room"><header>${art(rm.art)}${late ? dust : list.some(c => last[c.id]) ? shine : ''}<div><h2>${esc(rm.name)}</h2><p>${fresh}</p></div>${rm.id ? `<button class="link" data-act="room" data-id="${rm.id}" aria-label="Change ${esc(rm.name)}">Change</button>` : ''}</header>
+      <ul>${list.map(c => { const ago = last[c.id] ? P.diffDays(P.dayOf(new Date(last[c.id])), now) : null; return `<li><button data-act="edit" data-id="${c.id}">${art(c.art)}<span>${esc(c.title)}<small>${ago == null ? 'Not done yet' : ago === 0 ? 'Done today' : ago === 1 ? 'Done yesterday' : `Done ${ago} days ago`}</small></span></button></li>` }).join('')}</ul>
+      <button class="link" data-act="new" data-room="${rm.id || ''}">Add a chore${rm.id ? ' here' : ''}</button></section>`;
+  };
+  const rs = rooms(), loose = cs.filter(c => !rs.some(r => r.id === c.room));
+  return `<div class="head"><div><h1>Rooms</h1><p class="sub">What each room needs, and when it was last done.</p></div><button class="btn" data-act="room">Add a room</button></div>
+    <div class="rooms">${rs.map(r => box(r, cs.filter(c => c.room === r.id))).join('')}${loose.length ? box({ name: 'Anywhere', art: 'bag' }, loose) : ''}</div>`;
+};
+V.chores = () => {
+  const cs = chores(), have = new Set(cs.map(c => c.title.toLowerCase())), now = P.today(), ids = members().map(m => m.id), showIdeas = ui.ideas || !cs.length;
+  return `<div class="head"><div><h1>All chores</h1><p class="sub">${cs.length ? `${plural(cs.length, 'chore')} on the list.` : 'Nothing here yet. Tap a ready-made one below to add it.'}</p></div>
+    <div class="row"><button class="btn quiet" data-act="ideas" aria-expanded="${showIdeas}">${showIdeas && cs.length ? 'Hide ready-made chores' : 'Ready-made chores'}</button><button class="btn" data-act="new">Write your own</button></div></div>
+  ${showIdeas ? `<section class="ideas">${ROOMS.map((r, ri) => `<div><h2 class="h">${r.name}</h2>${r.chores.map((i, ci) => { const on = have.has(i[0].toLowerCase()); return `<button class="idea" data-act="idea" data-r="${ri}" data-c="${ci}" data-k="i${ri}-${ci}" ${on ? 'disabled' : ''}>${art(i[1])}<span>${i[0]}<small>${on ? 'On your list' : P.repText(ideaToChore(i, '', now))}</small></span></button>` }).join('')}</div>`).join('')}</section>` : ''}
+  ${cs.length ? `<div class="table" role="list">${cs.map(c => { const nx = P.nextDue(c, now), m = nx && store.get(P.whoFor(c, nx, ids)), many = (c.who || []).filter(i => ids.includes(i)); return `<button role="listitem" class="tr ${c.paused ? 'off' : ''}" data-act="edit" data-id="${c.id}">${art(c.art)}<b>${esc(c.title)}<small>${esc(roomName(c.room))}</small></b><span>${P.repText(c)}</span><span class="who">${many.length ? many.map(i => face(store.get(i), 'tiny')).join('') + (many.length > 1 ? ' taking turns' : ' ' + esc(store.get(many[0]).name)) : 'Anyone'}</span><span>${c.paused ? 'Paused' : !nx ? 'Finished' : nx === now ? 'Today' : nx === P.addDays(now, 1) ? 'Tomorrow' : P.niceShort(nx)}${many.length > 1 && m ? `, ${esc(m.name)}` : ''}</span></button>` }).join('')}</div>` : ''}`;
+};
+V.home = () => {
+  const ms = members(), hist = [...store.all('done').filter(d => !d.skip).map(d => ({ at: d.at, by: d.by, text: d.title, art: d.art, n: d.stars })), ...store.all('claim').map(c => ({ at: c.at, by: c.by, text: `Treat: ${c.name}`, n: -c.cost, id: c.id }))].sort((a, b) => b.at - a.at).slice(0, 14);
+  return `<div class="head"><div><h1>${esc(store.house?.name || 'Household')}</h1><p class="sub">Who lives here, and who can see this list.</p></div><button class="btn" data-act="member">Add a person</button></div>
+  <div class="people">${ms.map(m => `<button class="person" data-act="member" data-id="${m.id}" style="--c:${color(m.color)}">${buddy(m.buddy)}<b>${esc(m.name)}</b><span>${plural(purse(m.id), 'star')} to spend</span>${store.me === m.id ? '<em>This is you</em>' : ''}</button>`).join('')}</div>
+  <div class="cols even"><section class="panel">${shareBox()}</section>
+    <section class="panel"><h2 class="h">Lately</h2>${hist.length ? `<ul class="hist">${hist.map(h => `<li>${face(store.get(h.by), 'tiny')}<span><b>${esc(store.get(h.by)?.name || 'Someone')}</b> ${esc(h.text)}<small>${ago(h.at)}</small></span>${h.id ? `<button class="link" data-act="unclaim" data-id="${h.id}">Undo</button>` : ''}<b class="st">${star}${h.n > 0 ? '+' : '−'}${Math.abs(h.n)}</b></li>`).join('')}</ul>` : '<p class="sub">Finished chores will show up here.</p>'}</section></div>
+  <div class="cols even"><section class="panel"><h2 class="h">Keep a copy</h2><p class="sub">Save everything to a file, or bring back one you saved. Bringing one back adds to what is here.</p><div class="row"><button class="btn quiet" data-act="save">Save a copy</button><label class="btn quiet">Bring one back<input type="file" id="restore" accept=".json,application/json"></label></div>${installPrompt ? '<hr><p class="sub">Put Tidy Day on this device like any other app. It works without internet too.</p><button class="btn quiet" data-act="install">Install Tidy Day</button>' : ''}</section>
+    <section class="panel">${treatBox().replace(/^<section[^>]*>|<\/section>$/g, '')}</section></div>`;
+};
+const ago = t => { const d = P.diffDays(P.dayOf(new Date(t)), P.today()); return d <= 0 ? 'Today, ' + new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d === 1 ? 'Yesterday' : P.niceShort(P.dayOf(new Date(t))) };
+function shareBox() {
+  const st = sync.status, h = store.house, err = st.error ? `<p class="err">${esc(st.error)}</p>` : '';
+  if (!cloud.ready) return '<h2 class="h">Share with your household</h2><p class="sub">Everything is saved on this device. Sharing isn’t set up for this copy of the app.</p>';
+  if (!cloud.user) return `<h2 class="h">Share with your household</h2><p class="sub">Sign in to see the same list on everyone’s phone and laptop. Without it, everything stays on this device.</p>
+    ${ui.mail ? `<form data-form="code"><label>Code sent to ${esc(ui.mail)}<input name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" placeholder="6-digit code"></label><div class="row"><button class="btn">Sign in</button><button type="button" class="link" data-act="othermail">Use another email</button></div></form>` : `<form data-form="mail"><label>Your email<input name="email" type="email" autocomplete="email" required></label><button class="btn">Send me a code</button></form>`}`;
+  const out = `<button class="link" data-act="signout">Sign out (${esc(cloud.user.email)})</button>`;
+  if (st.state === 'choose') return `<h2 class="h">You’re already in ${esc(st.other?.name)}</h2><p class="sub">This device has its own list. Opening the shared one replaces it, so save a copy first if you want to keep it.</p><div class="row"><button class="btn quiet" data-act="save">Save a copy</button><button class="btn" data-act="usehouse">Open the shared list</button></div>${out}`;
+  if (!h) return `<h2 class="h">Share with your household</h2><p class="sub">You’re signed in. Share this list, or join one someone else started.</p>${err}
+    <form data-form="create"><label>Name your household<input name="name" required maxlength="60" placeholder="Our home"></label><button class="btn">Share this list</button></form><hr>
+    <form data-form="join"><label>Or join with an invite code<input name="code" required maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="ABCDE-FGHJK"></label><button class="btn quiet">Join</button>${store.empty ? '' : '<p class="sub">Joining replaces the list on this device.</p>'}</form>${out}`;
+  const code = h.invite_code.slice(0, 5) + '-' + h.invite_code.slice(5);
+  return `<h2 class="h">Shared list</h2><p class="sub">${{ ok: 'Up to date on every device.', busy: 'Updating…', waiting: `${store.waiting ? plural(store.waiting, 'change') + ' waiting to send.' : 'Waiting for a connection.'}` }[st.state] || ''}</p>${err}
+    <p class="code"><span>Invite code</span><b>${esc(code)}</b><button class="btn sm quiet" data-act="copycode" data-code="${esc(code)}">Copy</button></p>
+    <p class="sub">Anyone with this code can join and change the list.${h.owner ? ' <button class="link" data-act="newcode">Make a new code</button>' : ''}</p>
+    <ul class="accs">${(h.people || []).map(p => `<li>${esc(p.name)}${p.owner ? ' <small>runs the household</small>' : ''}${h.owner && p.user_id !== cloud.user.id ? `<button class="link" data-act="kick" data-id="${p.user_id}" data-name="${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}</ul>
+    <div class="row">${out}<button class="link" data-act="leave">Leave this household</button></div>`;
+}
+/* first visit */
+V.setup = () => {
+  const s = ui.setup ||= { names: [{ name: '', buddy: 'sponge', color: COLORS[0] }], rooms: [0, 1, 2, 4] };
+  return `<section class="hero intro"><div class="scatter" aria-hidden="true">${BITS.map(([k, x, y, z]) => `<i class="bit" style="left:${x}%;top:${y}%;width:${z}px">${DECO[k]}</i>`).join('')}${['broom', 'spray', 'sponge', 'bucket', 'gloves', 'washer', 'vacuum', 'detergent', 'basket', 'iron', 'duster', 'dustpan'].map((k, i) => `<i class="thing s${i}" style="left:${SLOTS[i][0]}%;top:${SLOTS[i][1]}%;--a:${SLOTS[i][2]}deg">${art(k)}</i>`).join('')}</div>
+    <div class="words"><h1><span>Tidy Day</span></h1><p class="date">chores, shared out fairly</p></div></section>
+  <form class="setup" data-form="setup"><section><h2>Who lives here?</h2><div id="names">${s.names.map((n, i) => `<div class="nm"><button type="button" data-act="nextbuddy" data-i="${i}" aria-label="Change picture">${face(n, 'big')}</button><input name="n${i}" value="${esc(n.name)}" maxlength="40" placeholder="${i ? 'Another name' : 'Your name'}" aria-label="${i ? 'Name' : 'Your name'}" ${i ? '' : 'required'}></div>`).join('')}</div>${s.names.length < 8 ? '<button type="button" class="link" data-act="morenames">Add another person</button>' : ''}<p class="sub">Click a picture to change it.</p></section>
+    <section><h2>Which rooms do you clean?</h2><div class="pickrooms">${ROOMS.map((r, i) => `<label><input type="checkbox" name="r${i}" ${s.rooms.includes(i) ? 'checked' : ''}>${art(r.art)}<span>${r.name}</span></label>`).join('')}</div></section>
+    <div class="go"><button class="btn lg">Make my list</button><p class="sub">You’ll get a few starter chores for each room. Everything can be changed.</p>${cloud.ready ? '<button type="button" class="link" data-act="havecode">I have an invite code</button>' : ''}</div></form>`;
+};
+
