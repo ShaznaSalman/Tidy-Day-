@@ -206,3 +206,85 @@ function draw() {
   drawTop();
 }
 
+/* ---------- pop-ups ---------- */
+const dlg = $('#dlg');
+function open(title, body) { dlg.innerHTML = `<header><h2 id="dlgT">${title}</h2><button class="x" data-act="shut" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>${body}`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0 }
+const shut = () => dlg.close();
+dlg.addEventListener('mousedown', e => { if (e.target === dlg) shut() });
+function ask(title, text, yes, then) { open(title, `<p>${text}</p><div class="row end"><button class="btn quiet" data-act="shut">Cancel</button><button class="btn red" id="yes">${yes}</button></div>`); $('#yes').onclick = () => { shut(); then() } }
+let tt;
+function toast(html, btns = []) {
+  const t = $('#toast'); t.innerHTML = `<span>${html}</span>`; clearTimeout(tt);
+  for (const [n, f] of btns) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { t.className = ''; f() }; t.append(b) }
+  t.className = 'on'; tt = setTimeout(() => t.className = '', btns.length ? 7000 : 4000);
+}
+const pics = (name, list, cur, f) => `<div class="pics">${list.map(k => `<label title="${artName(k)}"><input type="radio" name="${name}" value="${k}" ${k === cur ? 'checked' : ''} aria-label="${artName(k)}">${f(k)}</label>`).join('')}</div>`;
+function choreForm(c) {
+  const isNew = !c.id, r = c.rep, kind = r.t === 'days' && (r.n || 1) === 1 ? 'daily' : r.t, ms = members();
+  open(isNew ? 'New chore' : 'Change chore', `<form data-form="chore" data-id="${c.id || ''}" data-kind="${kind}">
+    <label>What needs doing?<input name="title" required maxlength="80" value="${esc(c.title)}" ${isNew ? 'autofocus' : ''}></label>
+    <fieldset><legend>Picture</legend>${pics('art', ARTS, c.art, art)}</fieldset>
+    <div class="two"><label>Room<select name="room"><option value="">Anywhere</option>${rooms().map(x => `<option value="${x.id}" ${x.id === c.room ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label>How often<select name="kind">${[['once', 'Just once'], ['daily', 'Every day'], ['days', 'Every few days'], ['week', 'On certain weekdays'], ['month', 'Once a month']].map(([k, n]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <div class="two"><label class="if days">Every how many days?<input name="n" type="number" min="2" max="180" value="${r.t === 'days' && r.n > 1 ? r.n : 3}"></label>
+      <label class="if month">Day of the month<input name="mday" type="number" min="1" max="31" value="${r.day || +c.start.slice(8)}"></label>
+      <label class="if week">Repeat<select name="wn">${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === (r.t === 'week' ? r.n : 1) ? 'selected' : ''}>${n === 1 ? 'Every week' : `Every ${n} weeks`}</option>`).join('')}</select></label>
+      <label><span class="sd">Starting</span><input name="start" type="date" required value="${c.start}"></label></div>
+    <fieldset class="if week"><legend>Which days?</legend><div class="dows">${P.DAYS.map((d, i) => `<label><input type="checkbox" name="d${i}" ${(r.days || [P.weekday(c.start)]).includes(i) ? 'checked' : ''}><span>${d.slice(0, 3)}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Who does it?</legend><div class="whos">${ms.map(m => `<label><input type="checkbox" name="who" value="${m.id}" ${(c.who || []).includes(m.id) ? 'checked' : ''}>${face(m)}<span>${esc(m.name)}</span></label>`).join('')}</div><p class="sub">Choose one person, several to take turns, or nobody if anyone can do it.</p></fieldset>
+    <fieldset><legend>How big is it?</legend><div class="dows">${Object.entries(SIZES).map(([k, [n, s]]) => `<label><input type="radio" name="size" value="${k}" ${+k === (c.size || 1) ? 'checked' : ''}><span>${n}, ${s} stars</span></label>`).join('')}</div></fieldset>
+    <label>Notes<textarea name="note" maxlength="1000" rows="2">${esc(c.note)}</textarea></label>
+    <p class="err" hidden></p>
+    <div class="row end">${isNew ? '' : `<button type="button" class="link red" data-act="delchore" data-id="${c.id}">Remove</button><button type="button" class="btn quiet" data-act="pause" data-id="${c.id}">${c.paused ? 'Start again' : 'Pause'}</button>`}<button class="btn">${isNew ? 'Add chore' : 'Save'}</button></div></form>`);
+}
+function memberForm(m) {
+  const isNew = !m;
+  m ||= { name: '', buddy: BUDDIES[members().length % BUDDIES.length], color: COLORS[members().length % COLORS.length] };
+  open(isNew ? 'Add a person' : esc(m.name), `<form data-form="member" data-id="${m.id || ''}"><label>Name<input name="name" required maxlength="40" value="${esc(m.name)}" ${isNew ? 'autofocus' : ''}></label>
+    <fieldset><legend>Picture</legend>${pics('buddy', BUDDIES, m.buddy, buddy)}</fieldset>
+    <fieldset><legend>Colour</legend><div class="dows cols8">${COLORS.map((c, i) => `<label><input type="radio" name="color" value="${c}" ${c === m.color ? 'checked' : ''} aria-label="Colour ${i + 1}"><span style="background:${c}"></span></label>`).join('')}</div></fieldset>
+    <div class="row end">${isNew ? '' : `${members().length > 1 ? `<button type="button" class="link red" data-act="delmember" data-id="${m.id}">Remove</button>` : ''}${store.me === m.id ? '' : `<button type="button" class="btn quiet" data-act="setme" data-id="${m.id}">This is me</button>`}`}<button class="btn">${isNew ? 'Add' : 'Save'}</button></div></form>`);
+}
+function iam(title = 'Who are you?') { open(title, `<p class="sub">Chores that anyone can do are counted for you on this device.</p><div class="pickface">${members().map(m => `<button data-act="setme" data-id="${m.id}">${face(m, 'big')}<span>${esc(m.name)}</span></button>`).join('')}</div>`) }
+
+/* ---------- clicks ---------- */
+async function net(f) { if (ui.busy) return; ui.busy = true; document.body.classList.add('busy'); try { await f() } catch (e) { toast(esc(e.message)) } finally { ui.busy = false; document.body.classList.remove('busy'); draw() } }
+const A = {
+  shut, new: d => choreForm({ title: '', art: 'sponge', room: d.room || '', rep: { t: 'week', n: 1, days: [P.weekday(d.day || P.today())] }, start: d.day || P.today(), size: 1, who: [], note: '' }),
+  edit: d => { const c = store.get(d.id); if (c) choreForm(c) },
+  tick: (d, el) => { bubbles(el); tick(d.id, d.day) },
+  untick: d => store.del(doneId({ id: d.id }, d.day)),
+  credit: d => { const c = store.get(d.id), x = c && doneOf(c, d.day); shut(); if (x) { store.put('done', { ...x, by: d.by }); toast(`${x.stars} stars for ${esc(store.get(d.by).name)}.`) } },
+  skip: d => { const c = store.get(d.id); store.put('done', { id: doneId(c, d.day), chore: c.id, title: c.title, art: c.art, day: d.day, by: me()?.id || null, at: Date.now(), stars: 0, skip: true }); toast(`<b>${esc(c.title)}</b> skipped this time.`, [['Undo', () => store.del(doneId(c, d.day))]]) },
+  who: d => { ui.who = d.id; draw() },
+  week: d => { ui.week = +d.n ? ui.week + +d.n : 0; draw() },
+  ideas: () => { ui.ideas = !ui.ideas; draw() },
+  idea: d => { const r = ROOMS[d.r], i = r.chores[d.c]; let rm = rooms().find(x => x.name.toLowerCase() === r.name.toLowerCase()); if (!rm && +d.r !== 6) { rm = { id: store.newId('r'), name: r.name, art: r.art, at: Date.now() }; store.put('room', rm, true) }
+    ui.ideas = true; const c = { id: store.newId('c'), ...ideaToChore(i, rm?.id || '', P.today()) }; store.put('chore', c); toast(`<b>${esc(c.title)}</b> added.`, [['Change it', () => choreForm(store.get(c.id))]]) },
+  delchore: d => removeChore(d.id),
+  pause: d => { const c = store.get(d.id); store.put('chore', { ...c, paused: !c.paused }); shut() },
+  member: d => memberForm(d.id ? store.get(d.id) : null),
+  delmember: d => { const m = store.get(d.id); ask(`Remove ${esc(m.name)}?`, 'Their chores stay on the list for anyone to do. Their stars are lost.', 'Remove', () => { store.del(d.id, true); if (store.me === d.id) store.setMe(members()[0]?.id || null); store.commit() }) },
+  setme: d => { shut(); store.setMe(d.id) }, iam: () => iam(),
+  room: d => { const r = d.id ? store.get(d.id) : { name: '', art: 'window' }; open(d.id ? 'Change room' : 'New room', `<form data-form="room" data-id="${d.id || ''}"><label>Name<input name="name" required maxlength="40" value="${esc(r.name)}" ${d.id ? '' : 'autofocus'}></label><fieldset><legend>Picture</legend>${pics('art', ARTS, r.art, art)}</fieldset><div class="row end">${d.id ? `<button type="button" class="link red" data-act="delroom" data-id="${d.id}">Remove</button>` : ''}<button class="btn">${d.id ? 'Save' : 'Add room'}</button></div></form>`) },
+  delroom: d => { const r = store.get(d.id); store.del(d.id); shut(); toast(`<b>${esc(r.name)}</b> removed. Its chores are under Anywhere.`, [['Undo', () => store.put('room', r)]]) },
+  treat: d => { const t = d.id ? store.get(d.id) : { name: '', cost: 50 }; open(d.id ? 'Change treat' : 'New treat', `<form data-form="treat" data-id="${d.id || ''}"><label>What’s the treat?<input name="name" required maxlength="60" value="${esc(t.name)}" placeholder="Choose the film" ${d.id ? '' : 'autofocus'}></label><label>How many stars?<input name="cost" type="number" min="1" max="9999" required value="${+t.cost}"></label><div class="row end">${d.id ? `<button type="button" class="link red" data-act="deltreat" data-id="${d.id}">Remove</button>` : ''}<button class="btn">${d.id ? 'Save' : 'Add treat'}</button></div></form>`) },
+  deltreat: d => { const t = store.get(d.id); store.del(d.id); shut(); toast(`<b>${esc(t.name)}</b> removed.`, [['Undo', () => store.put('treat', t)]]) },
+  claim: d => { const t = store.get(d.id), m = me() || members()[0]; if (!t || purse(m.id) < t.cost) return; const id = store.newId('x'); store.put('claim', { id, name: t.name, cost: t.cost, by: m.id, at: Date.now() }); toast(`Enjoy: <b>${esc(t.name)}</b>!`, [['Undo', () => store.del(id)]]) },
+  unclaim: d => store.del(d.id),
+  save: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.dump()], { type: 'application/json' })); a.download = `tidy-day-${P.today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) },
+  install: async () => { const x = installPrompt; installPrompt = null; await x?.prompt(); draw() },
+  nextbuddy: d => { keepSetup(); const n = ui.setup.names[d.i], k = BUDDIES.indexOf(n.buddy) + 1; n.buddy = BUDDIES[k % BUDDIES.length]; draw(); $(`[data-act="nextbuddy"][data-i="${d.i}"]`).focus() },
+  morenames: () => { keepSetup(); const k = ui.setup.names.length; ui.setup.names.push({ name: '', buddy: BUDDIES[k % BUDDIES.length], color: COLORS[k % COLORS.length] }); draw(); $(`[name="n${k}"]`).focus() },
+  havecode: () => { location.hash = 'home' }, othermail: () => { ui.mail = ''; draw() },
+  signout: () => net(async () => { await sync.now(); await cloud.signOut(); ui.mail = '' }),
+  usehouse: () => net(async () => { await sync.useHouse(); joined() }),
+  copycode: async d => { try { await navigator.clipboard.writeText(d.code); toast('Invite code copied.') } catch (e) { toast('Couldn’t copy. Select the code and copy it by hand.') } },
+  newcode: () => ask('Make a new invite code?', 'The old one stops working. People already here stay.', 'Make a new code', () => net(async () => { const c = await cloud.newCode(); store.setHouse({ ...store.house, invite_code: c }) })),
+  kick: d => ask(`Remove ${esc(d.name)}?`, 'They keep a copy of the list but stop getting changes. The invite code changes too.', 'Remove', () => net(async () => { await cloud.removePerson(d.id); store.setHouse(await cloud.myHouse()) })),
+  leave: () => ask('Leave this household?', (store.house.people || []).length > 1 ? 'You keep a copy on this device, but changes are no longer shared.' : 'You’re the only one here, so the shared list is deleted. You keep the copy on this device.', 'Leave', () => net(() => sync.leave()))
+};
+const joined = () => { if (members().length) { if (!me()) iam('Welcome! Who are you?') } };
+function keepSetup() { const f = $('form.setup'); ui.setup.names.forEach((n, i) => n.name = f['n' + i].value); ui.setup.rooms = ROOMS.map((_, i) => i).filter(i => f['r' + i].checked) }
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) A[el.dataset.act]?.(el.dataset, el) });
+
