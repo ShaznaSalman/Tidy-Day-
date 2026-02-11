@@ -288,3 +288,34 @@ const joined = () => { if (members().length) { if (!me()) iam('Welcome! Who are 
 function keepSetup() { const f = $('form.setup'); ui.setup.names.forEach((n, i) => n.name = f['n' + i].value); ui.setup.rooms = ROOMS.map((_, i) => i).filter(i => f['r' + i].checked) }
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled) A[el.dataset.act]?.(el.dataset, el) });
 
+const keep = (kind, f, extra) => { const id = f.dataset.id, old = id ? store.get(id) : null; const obj = { at: Date.now(), ...old, ...extra, id: id || store.newId(kind[0]) }; store.put(kind, obj); shut(); return obj };
+const F = {
+  setup: () => { keepSetup(); const now = P.today(), t = Date.now(), ids = [];
+    ui.setup.names.filter(n => n.name.trim()).forEach((n, i) => { const id = store.newId('m'); ids.push(id); store.put('member', { ...n, name: n.name.trim(), id, at: t + i }, true) });
+    ui.setup.rooms.forEach((ri, k) => { const r = ROOMS[ri], id = store.newId('r'); store.put('room', { id, name: r.name, art: r.art, at: t + k }, true);
+      r.chores.slice(0, r.first).forEach((c, j) => store.put('chore', { id: store.newId('c'), ...ideaToChore(c, id, now, ids.length > 1 ? ids.map((_, x) => ids[(x + j + k) % ids.length]) : ids) }, true)) });
+    location.hash = 'today'; store.setMe(ids[0]); store.commit(); ui.setup = null },
+  chore: f => { const v = f.elements, k = v.kind.value, days = P.DAYS.map((_, i) => i).filter(i => v['d' + i].checked), err = $('.err', f);
+    if (k === 'week' && !days.length) { err.hidden = false; err.textContent = 'Pick at least one day.'; return }
+    const rep = { once: { t: 'once' }, daily: { t: 'days', n: 1 }, days: { t: 'days', n: +v.n.value }, week: { t: 'week', n: +v.wn.value, days }, month: { t: 'month', day: +v.mday.value } }[k];
+    const picked = $$('[name=who]:checked', f).map(x => x.value), was = (store.get(f.dataset.id)?.who || []).filter(i => picked.includes(i));
+    keep('chore', f, { title: v.title.value.trim(), art: v.art.value, room: v.room.value, rep, start: v.start.value, size: +v.size.value, note: v.note.value.trim(), who: [...was, ...picked.filter(i => !was.includes(i))] }) },
+  member: f => { const m = keep('member', f, { name: f.name.value.trim(), buddy: f.buddy.value, color: f.color.value }); if (!me()) store.setMe(m.id) },
+  room: f => keep('room', f, { name: f.name.value.trim(), art: f.art.value }),
+  treat: f => keep('treat', f, { name: f.name.value.trim(), cost: Math.round(+f.cost.value) }),
+  mail: f => net(async () => { const m = f.email.value.trim(); await cloud.sendCode(m); ui.mail = m }),
+  code: f => net(async () => { await cloud.verifyCode(ui.mail, f.code.value.replace(/\s/g, '')); ui.mail = '' }),
+  create: f => net(async () => { await sync.create(f.name.value.trim(), me()?.name || 'Me'); toast('Shared. Send the invite code to your household.') }),
+  join: f => { const go = () => net(async () => { await sync.join(f.code.value, me()?.name || cloud.user.email.split('@')[0].slice(0, 40)); joined() }); store.empty ? go() : ask('Replace the list on this device?', 'Joining swaps it for the shared one. Save a copy first if you want to keep it.', 'Join', go) }
+};
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; for (const i of $$('input[required]:not([type=number],[type=date])', f)) if (!i.value.trim()) { i.value = ''; i.reportValidity(); return } F[f.dataset.form]?.(f) });
+document.addEventListener('change', async e => {
+  if (e.target.name === 'kind') e.target.form.dataset.kind = e.target.value;
+  if (e.target.id === 'restore' && e.target.files[0]) try { store.restore(await e.target.files[0].text()); toast('Your copy is back.') } catch (x) { toast('That file isn’t a Tidy Day copy.') }
+});
+function bubbles(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const b = el.getBoundingClientRect();
+  for (let i = 0; i < 9; i++) { const s = document.createElement('i'); s.className = 'bub'; s.style.cssText = `left:${b.left + b.width / 2}px;top:${b.top + b.height / 2}px;--x:${(Math.random() - .5) * 120}px;--y:${-60 - Math.random() * 90}px;--s:${8 + Math.random() * 16}px;animation-delay:${i * 35}ms`; document.body.append(s); setTimeout(() => s.remove(), 1400) }
+}
+
