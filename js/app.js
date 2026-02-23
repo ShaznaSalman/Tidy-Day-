@@ -319,3 +319,16 @@ function bubbles(el) {
   for (let i = 0; i < 9; i++) { const s = document.createElement('i'); s.className = 'bub'; s.style.cssText = `left:${b.left + b.width / 2}px;top:${b.top + b.height / 2}px;--x:${(Math.random() - .5) * 120}px;--y:${-60 - Math.random() * 90}px;--s:${8 + Math.random() * 16}px;animation-delay:${i * 35}ms`; document.body.append(s); setTimeout(() => s.remove(), 1400) }
 }
 
+/* ---------- start ---------- */
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (view() === 'home') draw() });
+addEventListener('hashchange', draw);
+addEventListener('storage', e => { if (e.key === 'tidyDay1') store.reload() });
+store.on(why => { draw(); if (why === 'edit') sync.soon() });
+const wake = () => { if (P.today() !== seenDay) { seenDay = P.today(); draw() } sync.now() };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake() });
+addEventListener('online', () => store.house ? sync.now() : sync.start()); setInterval(() => { if (!document.hidden) wake() }, 60000);
+draw();
+cloud.onUser(() => sync.start().then(() => { joined(); draw() }));
+cloud.init().then(() => cloud.user && sync.start().then(joined)).catch(e => toast(esc(e.message)));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
