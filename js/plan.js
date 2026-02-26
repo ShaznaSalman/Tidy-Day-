@@ -34,3 +34,25 @@ export function whoFor(c, day, people) {
   return who[turn % who.length];
 }
 
+/* the newest due day before today that nobody ticked; null if there is none or it's due again today */
+export function leftover(c, now, isTicked) {
+  if (c.paused || isDue(c, now)) return null;
+  if (c.rep.t === 'once') return c.start < now && !isTicked(c.start) ? c.start : null;
+  for (let d = addDays(now, -1), i = 0; d >= c.start && i < 45; d = addDays(d, -1), i++) if (isDue(c, d)) return isTicked(d) ? null : d;
+  return null;
+}
+export function nextDue(c, from) {
+  if (c.rep.t === 'once') return !c.paused && c.start >= from ? c.start : null;
+  let d = from < c.start ? c.start : from;
+  for (let i = 0; i < 800; i++, d = addDays(d, 1)) if (isDue(c, d)) return d;
+  return null;
+}
+export function repText(c) {
+  const r = c.rep, n = r.n || 1;
+  if (r.t === 'once') return 'Once, ' + niceShort(c.start);
+  if (r.t === 'days') return n === 1 ? 'Every day' : `Every ${n} days`;
+  if (r.t === 'month') return `Monthly, on day ${r.day}`;
+  const d = [...r.days].sort();
+  const on = d.length === 7 ? 'every day' : d.join() === '0,1,2,3,4' ? 'weekdays' : d.join() === '5,6' ? 'weekends' : d.length === 1 ? DAYS[d[0]] : d.map(i => DAYS[i].slice(0, 3)).join(', ');
+  return n === 1 ? d.length === 1 ? 'Every ' + on : on[0].toUpperCase() + on.slice(1) : `Every ${n} weeks: ${on}`;
+}
