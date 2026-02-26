@@ -14,3 +14,23 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export const nice = day => `${+day.slice(8)} ${MONTHS[+day.slice(5, 7) - 1]}`;
 export const niceShort = day => `${+day.slice(8)} ${MONTHS[+day.slice(5, 7) - 1].slice(0, 3)}`;
 
+/* rep: {t:'once'} | {t:'days',n} | {t:'week',n,days:[0-6]} | {t:'month',day} */
+export function isDue(c, day) {
+  if (c.paused || day < c.start) return false;
+  const r = c.rep, n = Math.max(1, r.n || 1);
+  if (r.t === 'once') return day === c.start;
+  if (r.t === 'days') return diffDays(c.start, day) % n === 0;
+  if (r.t === 'week') return r.days.includes(weekday(day)) && (diffDays(monday(c.start), monday(day)) / 7) % n === 0;
+  if (r.t === 'month') { const [y, m, d] = day.split('-').map(Number); return d === Math.min(r.day, new Date(Date.UTC(y, m, 0)).getUTCDate()) }
+  return false;
+}
+
+/* whose turn it is on a due day: null means anyone. people = ids that still exist */
+export function whoFor(c, day, people) {
+  const who = (c.who || []).filter(id => people.includes(id));
+  if (who.length < 2) return who[0] || null;
+  let turn = 0;
+  for (let d = c.start; d < day; d = addDays(d, 1)) if (isDue(c, d)) turn++;
+  return who[turn % who.length];
+}
+
