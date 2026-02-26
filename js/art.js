@@ -47,3 +47,24 @@ export const ARTS = Object.keys(ART);
 export const artName = k => (ART[k] || ART.sponge)[0];
 export const art = (k, cls = '') => `<svg class="art ${cls}" viewBox="0 0 100 100" aria-hidden="true">${(ART[k] || ART.sponge)[1]}</svg>`;
 
+/* people are cleaning things with faces: [drawing, face x, face y, face size] */
+const FACE = { sponge: [50, 62, 1], bucket: [48, 52, 1], spray: [48, 58, .9], washer: [50, 60, 1.1], detergent: [41, 62, .85], bin: [50, 56, 1.1], brush: [50, 43, .9], tub: [50, 66, 1.1], plant: [50, 78, .9], iron: [56, 54, .8], fridge: [50, 56, 1] };
+export const BUDDIES = Object.keys(FACE);
+export function buddy(k, cls = '') {
+  const b = FACE[k] ? k : 'sponge', [x, y, s] = FACE[b];
+  const bare = { detergent: p('M27 52Q42 46 55 52V82Q42 88 27 82Z', W), spray: p('M30 58Q48 50 66 58V88Q48 92 30 88Z', C), washer: o(50, 60, 20, '#c6dbe8'), bin: r(30, 40, 40, 34, 10, G), fridge: r(36, 42, 36, 30, 8, S)}[b] || '';
+  return `<svg class="art ${cls}" viewBox="0 0 100 100" aria-hidden="true">${ART[b][1]}${bare}<g transform="translate(${x} ${y}) scale(${s})">${o(-9, 0, 2.6, K, 3.2)}${o(9, 0, 2.6, K, 3.2)}${l('M-5 5Q0 10 5 5', K, 2.2)}${o(-15, 5, 3.4, P, 2.2)}${o(15, 5, 3.4, P, 2.2)}</g></svg>`;
+}
+
+/* little things scattered in between */
+export const DECO = {
+  sprig: `<svg viewBox="0 0 40 40">${l('M20 38Q18 22 22 8M20 27Q12 24 9 16M20 22Q30 20 32 12', G2, 1.8)}${o(22, 6, 4, R)}${o(8, 14, 3.6, R)}${o(33, 10, 3.6, R)}</svg>`,
+  leaves: `<svg viewBox="0 0 40 40">${leaf(20, 24, 1.15)}</svg>`,
+  flower: `<svg viewBox="0 0 40 40">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="20" cy="11" rx="6" ry="8" fill="${R}" transform="rotate(${a} 20 20)"/>`).join('')}${o(20, 20, 4.5, M)}</svg>`,
+  daisy: `<svg viewBox="0 0 40 40">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="20" cy="12" rx="5.5" ry="7" fill="${M}" transform="rotate(${a} 20 20)"/>`).join('')}${o(20, 20, 4, R)}</svg>`,
+  dots: `<svg viewBox="0 0 40 40">${o(20, 8, 3, R)}${o(31, 18, 3, R)}${o(26, 31, 3, R)}${o(12, 30, 3, R)}${o(9, 17, 3, R)}${o(20, 20, 2.4, M)}</svg>`,
+  dotsm: `<svg viewBox="0 0 40 40">${o(20, 10, 2.6, M)}${o(30, 20, 2.6, M)}${o(20, 30, 2.6, M)}${o(10, 20, 2.6, M)}${o(20, 20, 2, B2)}</svg>`,
+  rays: `<svg viewBox="0 0 40 40">${spark(12, 30)}</svg>`
+};
+export const shine = `<svg class="shine" viewBox="0 0 40 40" aria-hidden="true">${p('M14 4Q15 13 24 14Q15 15 14 24Q13 15 4 14Q13 13 14 4Z', M)}${p('M30 20Q31 26 37 27Q31 28 30 34Q29 28 23 27Q29 26 30 20Z', M)}</svg>`;
+export const dust = `<svg class="dust" viewBox="0 0 40 40" aria-hidden="true">${l('M4 30q4-9 10-3q3-9 10-2q6-4 8 4M10 14q3-5 7-1M26 10q4-4 6 1', '#b7a997', 2)}</svg>`;
