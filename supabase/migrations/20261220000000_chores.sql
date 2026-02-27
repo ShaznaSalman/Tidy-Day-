@@ -33,3 +33,24 @@ create table if not exists public.chores_items (
 );
 create index if not exists chores_items_rev on public.chores_items (household_id, rev);
 
+-- ---------- who may see what ----------
+create or replace function public.chores_is_member(p_house uuid) returns boolean
+language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from public.chores_people where household_id = p_house and user_id = auth.uid()) $$;
+
+alter table public.chores_households enable row level security;
+alter table public.chores_people enable row level security;
+alter table public.chores_items enable row level security;
+
+drop policy if exists "members see their household" on public.chores_households;
+create policy "members see their household" on public.chores_households for select to authenticated using (public.chores_is_member(id));
+drop policy if exists "members see each other" on public.chores_people;
+create policy "members see each other" on public.chores_people for select to authenticated using (public.chores_is_member(household_id));
+drop policy if exists "members see the list" on public.chores_items;
+create policy "members see the list" on public.chores_items for select to authenticated using (public.chores_is_member(household_id));
+
+-- reading only: every change goes through the functions below
+revoke all on public.chores_households, public.chores_people, public.chores_items from public, anon, authenticated;
+revoke all on sequence public.chores_rev from public, anon, authenticated;
+grant select on public.chores_households, public.chores_people, public.chores_items to authenticated;
+
