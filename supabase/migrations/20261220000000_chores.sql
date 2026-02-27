@@ -54,3 +54,18 @@ revoke all on public.chores_households, public.chores_people, public.chores_item
 revoke all on sequence public.chores_rev from public, anon, authenticated;
 grant select on public.chores_households, public.chores_people, public.chores_items to authenticated;
 
+-- ---------- helpers ----------
+-- 10 characters without look-alikes (no 0/O, 1/I/L)
+create or replace function public.chores_make_code() returns text
+language plpgsql volatile set search_path = '' as $$
+declare a constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; h text; c text := ''; i int;
+begin
+  h := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+  -- skip the two fixed places in each uuid (13th and 17th) by using only its first 12 characters
+  for i in 0..9 loop
+    if i = 5 then h := substr(h, 33); end if;
+    c := c || substr(a, 1 + (('x' || substr(h, 1 + (i % 5) * 2, 2))::bit(8)::int % 31), 1);
+  end loop;
+  return c;
+end $$;
+
