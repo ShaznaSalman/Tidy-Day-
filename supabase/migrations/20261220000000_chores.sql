@@ -69,3 +69,30 @@ begin
   return c;
 end $$;
 
+-- an empty household is removed; one left without an owner gets its longest-standing member
+create or replace function public.chores_after_leave() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.chores_people where household_id = old.household_id) then
+    delete from public.chores_households where id = old.household_id;
+  elsif not exists (select 1 from public.chores_people where household_id = old.household_id and owner) then
+    update public.chores_people set owner = true where user_id =
+      (select user_id from public.chores_people where household_id = old.household_id order by joined_at, user_id limit 1);
+  end if;
+  return null;
+end $$;
+drop trigger if exists chores_after_leave on public.chores_people;
+create trigger chores_after_leave after delete on public.chores_people for each row execute function public.chores_after_leave();
+
+-- ---------- what the app can do ----------
+create or replace function public.chores_create(p_name text, p_me text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if exists (select 1 from public.chores_people where user_id = auth.uid()) then raise exception 'You are already in a household'; end if;
+  insert into public.chores_households (name, invite_code) values (btrim(p_name), public.chores_make_code()) returning id into v_id;
+  insert into public.chores_people (household_id, user_id, name, owner) values (v_id, auth.uid(), btrim(p_me), true);
+  return v_id;
+end $$;
+
