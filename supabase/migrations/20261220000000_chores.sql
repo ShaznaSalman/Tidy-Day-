@@ -96,3 +96,17 @@ begin
   return v_id;
 end $$;
 
+create or replace function public.chores_join(p_code text, p_me text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if exists (select 1 from public.chores_people where user_id = auth.uid()) then raise exception 'You are already in a household'; end if;
+  select id into v_id from public.chores_households
+    where invite_code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) for update;
+  if v_id is null then raise exception 'That invite code does not match any household'; end if;
+  if (select count(*) from public.chores_people where household_id = v_id) >= 30 then raise exception 'That household is full'; end if;
+  insert into public.chores_people (household_id, user_id, name) values (v_id, auth.uid(), btrim(p_me));
+  return v_id;
+end $$;
+
