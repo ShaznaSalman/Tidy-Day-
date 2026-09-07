@@ -110,3 +110,18 @@ begin
   return v_id;
 end $$;
 
+create or replace function public.chores_leave() returns void
+language sql security definer set search_path = '' as
+$$ delete from public.chores_people where user_id = auth.uid() $$;
+
+create or replace function public.chores_remove_person(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_house uuid;
+begin
+  select household_id into v_house from public.chores_people where user_id = auth.uid() and owner;
+  if v_house is null then raise exception 'Only the person who runs the household can do that'; end if;
+  delete from public.chores_people where household_id = v_house and user_id = p_user;
+  -- the old code stops working, so they can't walk straight back in
+  update public.chores_households set invite_code = public.chores_make_code() where id = v_house;
+end $$;
+
