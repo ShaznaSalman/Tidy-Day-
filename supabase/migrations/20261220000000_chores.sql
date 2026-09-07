@@ -125,3 +125,32 @@ begin
   update public.chores_households set invite_code = public.chores_make_code() where id = v_house;
 end $$;
 
+create or replace function public.chores_new_code() returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_code text;
+begin
+  update public.chores_households set invite_code = public.chores_make_code()
+    where id = (select household_id from public.chores_people where user_id = auth.uid() and owner) returning invite_code into v_code;
+  if v_code is null then raise exception 'Only the person who runs the household can do that'; end if;
+  return v_code;
+end $$;
+
+-- Save changes. For each item the newest edit wins; the answer is what is stored now.
+create or replace function public.chores_push(p_house uuid, p_rows jsonb) returns setof public.chores_items
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.chores_is_member(p_house) then raise exception 'You are not in this household' using errcode = '42501'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 300 then raise exception 'Send at most 300 changes at a time'; end if;
+  -- one save at a time per household, so rev always grows in the order changes become visible
+  perform 1 from public.chores_households where id = p_house for update;
+  if (select count(*) from public.chores_items where household_id = p_house) > 60000 then raise exception 'This household has too many saved items'; end if;
+  insert into public.chores_items as t (household_id, id, kind, data, deleted, client_updated_at, rev)
+    select distinct on (r->>'id') p_house, r->>'id', r->>'kind', coalesce(r->'data', '{}'), coalesce((r->>'deleted')::boolean, false),
+      least((r->>'client_updated_at')::timestamptz, now()), nextval('public.chores_rev')
+    from jsonb_array_elements(p_rows) r order by r->>'id', (r->>'client_updated_at')::timestamptz desc
+  on conflict (household_id, id) do update
+    set data = excluded.data, deleted = excluded.deleted, client_updated_at = excluded.client_updated_at, rev = excluded.rev
+    where excluded.client_updated_at >= t.client_updated_at and excluded.kind = t.kind;
+  return query select * from public.chores_items where household_id = p_house and id in (select r->>'id' from jsonb_array_elements(p_rows) r);
+end $$;
+
