@@ -154,3 +154,15 @@ begin
   return query select * from public.chores_items where household_id = p_house and id in (select r->>'id' from jsonb_array_elements(p_rows) r);
 end $$;
 
+revoke all on function public.chores_is_member(uuid), public.chores_make_code(), public.chores_after_leave(), public.chores_create(text, text),
+  public.chores_join(text, text), public.chores_leave(), public.chores_remove_person(uuid), public.chores_new_code(), public.chores_push(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.chores_is_member(uuid), public.chores_create(text, text), public.chores_join(text, text), public.chores_leave(),
+  public.chores_remove_person(uuid), public.chores_new_code(), public.chores_push(uuid, jsonb) to authenticated;
+
+-- live updates: tell other open devices when something changes
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+    and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'chores_items') then
+    alter publication supabase_realtime add table public.chores_items;
+  end if;
+end $$;
