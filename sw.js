@@ -25,3 +25,20 @@ const SHELL = [
   'js/app.js'
 ];
 
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('td-') && k !== VERSION && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+
+self.addEventListener('fetch', e => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET') return;
+  if (url.origin === location.origin) {
+    e.respondWith(caches.open(VERSION).then(async c => {
+      const key = req.mode === 'navigate' ? './' : req;
+      try { const r = await fetch(req, { cache: 'no-cache' }); if (r.ok && r.type === 'basic') c.put(key, r.clone()); return r }
+      catch (err) { return (await c.match(key, { ignoreSearch: true })) || Response.error() }
+    }));
+  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+    e.respondWith(caches.open(FONTS).then(async c => (await c.match(req)) || fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r })));
+  }
+});
