@@ -30,3 +30,26 @@ test('a missed chore is left over once, and not when it is due again today', () 
   assert.equal(P.leftover({ start: '2026-01-01', rep: { t: 'once' } }, '2026-12-18', () => false), '2026-01-01');
   assert.equal(P.leftover({ ...c, paused: true }, '2026-12-18', () => false), null);
 });
+
+test('chores can come round each season or once a year', () => {
+  const season = { start: '2026-03-15', rep: { t: 'month', day: 15, n: 3 } }, year = { start: '2026-01-31', rep: { t: 'month', day: 31, n: 12 } };
+  assert.deepEqual(list(season, '2026-03-01', 300), ['2026-03-15', '2026-06-15', '2026-09-15', '2026-12-15']);
+  assert.deepEqual(list(year, '2026-01-01', 800), ['2026-01-31', '2027-01-31', '2028-01-31']);
+  assert.equal(P.repText(season), 'Each season, on day 15'); assert.equal(P.repText(year), 'Once a year, 31 January');
+  assert.equal(P.repText({ start: '2026-01-01', rep: { t: 'month', day: 4 } }), 'Monthly, on day 4', 'older chores without n are monthly');
+});
+test('someone away gets no turns, and the others share them', () => {
+  const ana = { id: 'a', away: { from: '2026-12-21', to: '2026-12-23' } }, ben = { id: 'b' };
+  assert.equal(P.isAway(ana, '2026-12-20'), false); assert.equal(P.isAway(ana, '2026-12-22'), true); assert.equal(P.isAway(ana, '2026-12-24'), false);
+  assert.equal(P.awayNow(ana, '2026-12-19'), true, 'a trip that is coming up shows too');
+  const c = { start: '2026-12-21', rep: { t: 'days', n: 1 }, who: ['a', 'b'] };
+  const here = d => [ana, ben].filter(m => !P.isAway(m, d)).map(m => m.id);
+  assert.deepEqual(['2026-12-21', '2026-12-22', '2026-12-23'].map(d => P.whoFor(c, d, here(d))), ['b', 'b', 'b']);
+});
+test('fair shares count effort, and someone away has a smaller share', () => {
+  const people = [{ id: 'a' }, { id: 'b', away: { from: '2026-12-14', to: '2026-12-20' } }, { id: 'c' }];
+  const done = [{ by: 'a', day: '2026-12-15', stars: 20 }, { by: 'c', day: '2026-12-16', stars: 5 }, { by: 'c', day: '2026-12-16', stars: 5, skip: true }];
+  const { total, rows } = P.fairShare(people, done, '2026-12-14', '2026-12-20');
+  assert.equal(total, 25);
+  assert.deepEqual(rows.map(r => [r.id, r.got, r.share, r.fair]), [['a', 20, .8, .5], ['b', 0, 0, 0], ['c', 5, .2, .5]]);
+});
