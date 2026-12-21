@@ -58,7 +58,7 @@ export function createStore(storage) {
     restore(text) {
       const d = JSON.parse(text);
       if (d.app !== 'tidy-day' || !d.items || typeof d.items !== 'object') throw Error('That isn’t a Tidy Day copy');
-      for (const [id, i] of Object.entries(d.items)) if (/^[\w-]{1,80}$/.test(id) && i && !i.del && i.data && typeof i.data === 'object' && ['member', 'room', 'chore', 'done', 'treat', 'claim'].includes(i.kind)) store.put(i.kind, { ...i.data, id }, true);
+      for (const [id, i] of Object.entries(d.items)) if (/^[\w-]{1,80}$/.test(id) && i && !i.del && i.data && typeof i.data === 'object' && ['member', 'room', 'chore', 'done', 'treat', 'claim', 'supply'].includes(i.kind)) store.put(i.kind, { ...i.data, id }, true);
       if (d.me && s.items[d.me]) s.me = d.me;
       store.commit();
     }
