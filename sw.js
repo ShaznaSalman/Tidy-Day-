@@ -4,7 +4,7 @@
    - Google fonts: cached the first time they are used
    - the database (Supabase): always the network; the list keeps its own copy on this device
 */
-const VERSION = 'td-2026-12-19';
+const VERSION = 'td-2026-12-22';
 const FONTS = 'td-fonts';
 const SHELL = [
   './',
